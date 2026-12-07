@@ -5,7 +5,7 @@ import { newId, read, write } from "../../../engine/storage";
 import type { Person } from "../../../engine/types";
 import { currentTexts, fmt, useT } from "../../../i18n";
 import { WhoGoesFirst } from "../../../ui/WhoGoesFirst";
-import { type AmbiciosoState, newState } from "../rules/ambicioso";
+import { type AmbiciosoState, newState, usesPhysicalDice } from "../rules/ambicioso";
 import { GameScreen } from "./GameScreen";
 import { NewGame, type Setup } from "./NewGame";
 
@@ -17,7 +17,12 @@ interface SavedGame {
   startedAt: string;
   setup: Setup;
   state: AmbiciosoState;
+  /** Physical dice only: earlier states, newest last, to take back mistyped points. */
+  undo?: AmbiciosoState[];
 }
+
+/** How many entries can be taken back in a row. */
+const UNDO_LIMIT = 30;
 
 const inProgress = (r: SavedGame | null): r is SavedGame =>
   !!r && r.state.phase !== "winner" && r.state.phase !== "ended";
@@ -44,6 +49,7 @@ function saveFinished(r: SavedGame) {
       exact: e.config.targetMode === "exact",
       rounds: e.round,
       complete: e.phase === "winner",
+      ...(usesPhysicalDice(e.config) ? { physical: true } : {}),
     },
   });
 }
@@ -80,7 +86,18 @@ export function AmbiciosoGame({ exit }: { exit: () => void }) {
       return;
     }
     if (state.phase === "winner") saveFinished(updated);
+    if (usesPhysicalDice(state.config) && state.phase !== "winner") {
+      updated.undo = [...(saved.undo ?? []), saved.state].slice(-UNDO_LIMIT);
+    } else {
+      delete updated.undo; // a finished game is already in the history: no going back
+    }
     save(updated);
+  };
+
+  const undo = () => {
+    const previous = saved?.undo?.at(-1);
+    if (!saved || !previous) return;
+    save({ ...saved, state: previous, undo: saved.undo?.slice(0, -1) });
   };
 
   const rematch = () => {
@@ -115,6 +132,7 @@ export function AmbiciosoGame({ exit }: { exit: () => void }) {
         exit={exit}
         rematch={rematch}
         onNewGame={() => setStep({ t: "setup" })}
+        undo={saved.undo?.length ? undo : undefined}
       />
     );
   }

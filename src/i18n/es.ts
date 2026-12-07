@@ -203,6 +203,11 @@ export const es = {
     exactHint: "Hay que llegar justo a la meta. Si te pasas, pierdes lo acumulado en el turno.",
     reachHint: "Basta con llegar a la meta o pasarla.",
     roundEndsHint: "Al alcanzarla, se termina la ronda.",
+    diceLabel: "Dados",
+    appDice: "En la app",
+    physicalDice: "Físicos",
+    appDiceHint: "El teléfono lanza los dados y suma los puntos.",
+    physicalDiceHint: "Lanzan dados de verdad y anotan los puntos de cada lanzamiento o del turno completo.",
     whoStarts: "¿Quién empieza?",
     start: "Empezar",
 
@@ -253,6 +258,20 @@ export const es = {
     keepRolling: (n: number, shake: boolean) =>
       `Seguir · ${shake ? "agita o toca para " : ""}lanzar ${n === 1 ? "1 dado" : `${n} dados`}`,
     bank: (pts: string) => `Plantarme y anotar ${pts}`,
+
+    throwPrompt: "¿Cuántos puntos sacó?",
+    throwHint: "Anota cada lanzamiento o el total del turno de una vez.",
+    throwPoints: "Puntos del lanzamiento",
+    invalidThrow: "Los puntos van de 50 en 50, por ejemplo 150.",
+    addThrow: (pts: string) => `Sumar ${pts}`,
+    addThrowEmpty: "Sumar",
+    enterBust: "Sancocho (0 puntos)",
+    undo: "Deshacer lo último",
+    bustBodyPhysical: (name: string, pts: string) => `${name} sacó sancocho y se queda con ${pts}.`,
+    overshotBodyPhysical: (had: string, lost: string, thrown: string, would: string, name: string) =>
+      `Tenías ${had} + ${lost} acumulados. Con ${thrown} más llegabas a ${would}. ${name} se queda con ${had}.`,
+    pausedPoints: (pts: string) => `Acumulado ${pts}`,
+    physicalTag: "dados físicos",
 
     part: (p: ScoringPart, fmt: (n: number) => string) =>
       p.kind === "single"

@@ -4,10 +4,20 @@ import { type ScoringPart, score } from "./score";
 
 export type TargetMode = "reachOrPass" | "exact";
 
+/** "app": the phone rolls the dice. "physical": real dice are rolled and each throw's points are typed in. */
+export type DiceMode = "app" | "physical";
+
 export interface AmbiciosoConfig {
   target: number;
   targetMode: TargetMode;
+  /** Missing in games saved before physical dice existed: those used the app's dice. */
+  dice?: DiceMode;
 }
+
+export const usesPhysicalDice = (config: AmbiciosoConfig): boolean => config.dice === "physical";
+
+/** Points scored by a throw of physical dice: 0 (a bust) or a positive multiple of 50. */
+export const isValidThrow = (points: number): boolean => Number.isInteger(points) && points >= 0 && points % 50 === 0;
 
 export interface AmbiciosoPlayer extends Person {
   points: number;
@@ -64,6 +74,8 @@ export interface AmbiciosoState {
 export type AmbiciosoAction =
   /** `faces` forces the result: used by tests and by the online server, which rolls the dice itself. */
   | { type: "ROLL"; faces?: number[] }
+  /** Physical dice: the points the throw scored, typed in by the players; 0 is a bust. */
+  | { type: "ENTER_THROW"; points: number }
   | { type: "BANK" }
   | { type: "PASS_TURN" }
   /** Online: the player in turn is not playing; the turn ends with no points. */
@@ -170,31 +182,15 @@ export function apply(e: AmbiciosoState, action: AmbiciosoAction): AmbiciosoStat
         rollNumber: e.rollNumber + 1,
       };
 
-      const newTurnTotal = e.turnTotal + p.points;
-      const wentOver = e.config.targetMode === "exact" && player.points + newTurnTotal > e.config.target;
+      return scoreThrow(e, base, p.points, n - used, hotDice);
+    }
 
-      if (p.points === 0 || wentOver) {
-        const reason = p.points === 0 ? "bust" : "overshot";
-        return {
-          ...base,
-          phase: "busted",
-          lossReason: reason,
-          lost: e.turnTotal,
-          turnTotal: 0,
-          players: updateCurrentPlayer(e, (j) => ({ ...j, turns: j.turns + 1, busts: j.busts + 1 })),
-          history: [
-            ...e.history,
-            { round: e.round, playerId: player.id, type: reason, points: e.turnTotal, total: player.points },
-          ],
-        };
-      }
-
-      return {
-        ...base,
-        phase: "rolled",
-        turnTotal: newTurnTotal,
-        diceLeft: hotDice ? DICE_COUNT : n - used,
-      };
+    case "ENTER_THROW": {
+      if (!usesPhysicalDice(e.config) || !isValidThrow(action.points)) return e;
+      if (e.phase !== "handOff" && e.phase !== "rolled") return e;
+      const roll: Roll = { faces: [], scoring: [], points: action.points, parts: [], hotDice: false };
+      const base = { ...e, keptDice: [], lastRoll: roll, rollNumber: e.rollNumber + 1 };
+      return scoreThrow(e, base, action.points, DICE_COUNT, false);
     }
 
     case "BANK": {
@@ -251,6 +247,40 @@ export function apply(e: AmbiciosoState, action: AmbiciosoAction): AmbiciosoStat
     case "END":
       return { ...e, phase: "ended", winners: [] };
   }
+}
+
+/**
+ * Adds a throw's points to the turn, or ends the turn when the throw busts
+ * (no points) or, with an exact target, goes over it.
+ */
+function scoreThrow(
+  e: AmbiciosoState,
+  base: AmbiciosoState,
+  points: number,
+  diceLeft: number,
+  hotDice: boolean,
+): AmbiciosoState {
+  const player = e.players[e.turnIndex];
+  const newTurnTotal = e.turnTotal + points;
+  const wentOver = e.config.targetMode === "exact" && player.points + newTurnTotal > e.config.target;
+
+  if (points === 0 || wentOver) {
+    const reason = points === 0 ? "bust" : "overshot";
+    return {
+      ...base,
+      phase: "busted",
+      lossReason: reason,
+      lost: e.turnTotal,
+      turnTotal: 0,
+      players: updateCurrentPlayer(e, (j) => ({ ...j, turns: j.turns + 1, busts: j.busts + 1 })),
+      history: [
+        ...e.history,
+        { round: e.round, playerId: player.id, type: reason, points: e.turnTotal, total: player.points },
+      ],
+    };
+  }
+
+  return { ...base, phase: "rolled", turnTotal: newTurnTotal, diceLeft: hotDice ? DICE_COUNT : diceLeft };
 }
 
 /** Points the player still needs to reach the target. */
