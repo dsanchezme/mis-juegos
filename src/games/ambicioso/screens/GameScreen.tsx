@@ -6,7 +6,15 @@ import type { Texts } from "../../../i18n/es";
 import { Die } from "../../../ui/Die";
 import { effects } from "../../../ui/effects";
 import { shakeAvailable, useShake } from "../../../ui/shake";
-import { type AmbiciosoState, apply, pointsToTarget, pointsToWin, type TurnEvent } from "../rules/ambicioso";
+import {
+  type AmbiciosoState,
+  apply,
+  pointsToTarget,
+  pointsToWin,
+  type TurnEvent,
+  usesPhysicalDice,
+} from "../rules/ambicioso";
+import { PhysicalBusted, PhysicalTurn } from "./PhysicalDice";
 
 interface Props {
   state: AmbiciosoState;
@@ -14,13 +22,15 @@ interface Props {
   exit: () => void;
   rematch: () => void;
   onNewGame: () => void;
+  /** Physical dice only: takes back the last entry (a typo is easy when typing points in). */
+  undo?: () => void;
 }
 
 type Overlay = null | "pause" | "scoreboard" | "rules";
 
 export const ROLL_DURATION = 700;
 
-export function GameScreen({ state: e, update, exit, rematch, onNewGame }: Props) {
+export function GameScreen({ state: e, update, exit, rematch, onNewGame, undo }: Props) {
   const t = useT();
   const [settings] = useSettings();
   const [rolling, setRolling] = useState(false);
@@ -30,7 +40,8 @@ export function GameScreen({ state: e, update, exit, rematch, onNewGame }: Props
   const lastShakeSound = useRef(0);
   const prevFinalRound = useRef(e.finalRound);
 
-  const shakeEnabled = settings.shake && shakeAvailable();
+  const physical = usesPhysicalDice(e.config);
+  const shakeEnabled = !physical && settings.shake && shakeAvailable();
 
   // When the turn changes, go back to the hand-off screen.
   // biome-ignore lint/correctness/useExhaustiveDependencies: must re-run whenever the turn or round changes.
@@ -59,6 +70,26 @@ export function GameScreen({ state: e, update, exit, rematch, onNewGame }: Props
         effects.hotDice();
       } else effects.scoring(l.scoring.filter(Boolean).length);
     }, ROLL_DURATION);
+  };
+
+  const enterThrow = (points: number) => {
+    const updated = apply(e, { type: "ENTER_THROW", points });
+    update(updated);
+    if (updated.phase === "busted") effects.bust();
+    else effects.scoring(1);
+  };
+
+  /** Physical dice: points typed in but not added yet count as the turn's last throw. */
+  const bankWithPending = (pending: number) => {
+    const withThrow = pending > 0 ? apply(e, { type: "ENTER_THROW", points: pending }) : e;
+    if (withThrow.phase === "busted") {
+      // Went over an exact target: the turn is lost, there is nothing to bank.
+      update(withThrow);
+      effects.bust();
+      return;
+    }
+    effects.bank();
+    update(apply(withThrow, { type: "BANK" }));
   };
 
   const bank = () => {
@@ -99,6 +130,13 @@ export function GameScreen({ state: e, update, exit, rematch, onNewGame }: Props
         </button>
       </Winner>
     );
+  } else if (physical && e.phase === "handOff" && !ready) {
+    // With real dice nothing is rolled here: "I'm ready" just opens the score entry.
+    content = <HandOff e={e} ready={() => setReady(true)} shakeEnabled />;
+  } else if (physical && (e.phase === "handOff" || e.phase === "rolled")) {
+    content = <PhysicalTurn e={e} enterThrow={enterThrow} bank={bankWithPending} />;
+  } else if (physical && e.phase === "busted") {
+    content = <PhysicalBusted e={e} passTurn={() => update(apply(e, { type: "PASS_TURN" }))} />;
   } else if (rolling || shaking) {
     content = <Rolling e={e} shaking={shaking && !rolling} />;
   } else if (e.phase === "handOff" && !ready) {
@@ -124,6 +162,12 @@ export function GameScreen({ state: e, update, exit, rematch, onNewGame }: Props
                   {t.ambicioso.round(e.round)} ·{" "}
                   {t.ambicioso.targetLabel(e.config.targetMode === "exact", fmt(e.config.target))}
                 </span>
+                <span className="grow" />
+                {undo && (
+                  <button type="button" className="icon-button" onClick={undo} aria-label={t.ambicioso.undo}>
+                    ↶
+                  </button>
+                )}
                 <button
                   type="button"
                   className="icon-button"
@@ -509,7 +553,13 @@ function PauseMenu({
         <h1 className="title">{a.paused}</h1>
         <div className="card column" style={{ gap: 2 }}>
           <span className="lbl">{a.pausedTurn(j.name)}</span>
-          <span>{e.phase === "rolled" ? a.pausedProgress(fmt(e.turnTotal), a.dice(e.diceLeft)) : a.notRolledYet}</span>
+          <span>
+            {e.phase !== "rolled"
+              ? a.notRolledYet
+              : usesPhysicalDice(e.config)
+                ? a.pausedPoints(fmt(e.turnTotal))
+                : a.pausedProgress(fmt(e.turnTotal), a.dice(e.diceLeft))}
+          </span>
         </div>
         <div className="column">
           <button type="button" className="btn pri" onClick={close}>

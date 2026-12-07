@@ -202,6 +202,11 @@ export const en: Texts = {
     exactHint: "You have to hit the target exactly. Go over and you lose your points for that turn.",
     reachHint: "Reaching the target or going past it both count.",
     roundEndsHint: "Once someone gets there, the round is played out.",
+    diceLabel: "Dice",
+    appDice: "In the app",
+    physicalDice: "Real dice",
+    appDiceHint: "The phone rolls the dice and adds up the points.",
+    physicalDiceHint: "Roll real dice and type in the points for each roll, or for the whole turn.",
     whoStarts: "Who goes first?",
     start: "Start",
 
@@ -252,6 +257,20 @@ export const en: Texts = {
     keepRolling: (n: number, shake: boolean) =>
       `Keep going · ${shake ? "shake or tap to " : ""}roll ${n === 1 ? "1 die" : `${n} dice`}`,
     bank: (pts: string) => `Bank ${pts}`,
+
+    throwPrompt: "How many points?",
+    throwHint: "Add each roll as you go, or the whole turn at once.",
+    throwPoints: "Points for this roll",
+    invalidThrow: "Points go up in 50s, like 150.",
+    addThrow: (pts: string) => `Add ${pts}`,
+    addThrowEmpty: "Add",
+    enterBust: "Bust (0 points)",
+    undo: "Undo last entry",
+    bustBodyPhysical: (name: string, pts: string) => `${name} went bust and stays on ${pts}.`,
+    overshotBodyPhysical: (had: string, lost: string, thrown: string, would: string, name: string) =>
+      `You had ${had} + ${lost} this turn. Another ${thrown} would take you to ${would}. ${name} stays on ${had}.`,
+    pausedPoints: (pts: string) => `${pts} this turn`,
+    physicalTag: "real dice",
 
     part: (p, fmt) => {
       const words = ["", "one", "two", "three", "four"];

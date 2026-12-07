@@ -9,7 +9,7 @@ A hub of digital board games played on a single phone, tablet or computer. It is
 
 ## Games
 
-- **Ambicioso** (_Greed_ in English): dice, 2+ players. Roll 4 dice; ones and fives score, and so do three and four of a kind. If no die scores it's a _sancocho_ (a bust) and you lose everything you built up that turn.
+- **Ambicioso** (_Greed_ in English): dice, 2+ players. Roll 4 dice; ones and fives score, and so do three and four of a kind. If no die scores it's a _sancocho_ (a bust) and you lose everything you built up that turn. Prefer real dice? Pick **Real dice** when setting up the game: you roll at the table and the app only keeps score, with each roll's points (or the whole turn's) typed in and an undo button for typos.
 
 ## Getting started
 

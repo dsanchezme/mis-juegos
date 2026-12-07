@@ -257,3 +257,68 @@ describe("removing a player (online)", () => {
     expect(apply(over, remove("ana"))).toBe(over);
   });
 });
+
+describe("physical dice", () => {
+  const physical: AmbiciosoConfig = { ...config, dice: "physical" };
+  const enter = (points: number): AmbiciosoAction => ({ type: "ENTER_THROW", points });
+
+  it("adds each throw's points to the turn and banks them", () => {
+    let e = play(fresh(physical), enter(150), enter(300));
+    expect(e.phase).toBe("rolled");
+    expect(e.turnTotal).toBe(450);
+    expect(e.rollNumber).toBe(2);
+    e = apply(e, { type: "BANK" });
+    expect(e.players[0].points).toBe(450);
+    expect(e.players[0].bestTurn).toBe(450);
+    expect(e.turnIndex).toBe(1);
+    expect(e.phase).toBe("handOff");
+  });
+
+  it("0 points is a bust: the turn's points are lost", () => {
+    const e = play(fresh(physical), enter(200), enter(0));
+    expect(e.phase).toBe("busted");
+    expect(e.lossReason).toBe("bust");
+    expect(e.lost).toBe(200);
+    expect(e.players[0].busts).toBe(1);
+    expect(e.history.at(-1)).toMatchObject({ type: "bust", points: 200 });
+  });
+
+  it("going over an exact target loses the turn", () => {
+    const exact: AmbiciosoConfig = { target: 500, targetMode: "exact", dice: "physical" };
+    const e = play(fresh(exact), enter(400), enter(150));
+    expect(e.phase).toBe("busted");
+    expect(e.lossReason).toBe("overshot");
+    expect(e.lost).toBe(400);
+    expect(e.lastRoll?.points).toBe(150);
+  });
+
+  it("reaching the target starts the final round, and ties win together", () => {
+    const two = fresh(physical, 2);
+    let e = play(two, enter(1000), { type: "BANK" });
+    expect(e.finalRound).toBe(true);
+    expect(e.reachedBy).toBe("ana");
+    e = play(e, enter(1000), { type: "BANK" });
+    expect(e.phase).toBe("winner");
+    expect(e.winners).toEqual(["ana", "diego"]);
+  });
+
+  it("ignores invalid points and throws outside a turn", () => {
+    const e = fresh(physical);
+    expect(apply(e, enter(-50))).toBe(e);
+    expect(apply(e, enter(75))).toBe(e);
+    expect(apply(e, enter(Number.NaN))).toBe(e);
+    const busted = apply(e, enter(0));
+    expect(apply(busted, enter(100))).toBe(busted);
+  });
+
+  it("only works in a game set up for physical dice", () => {
+    const e = fresh();
+    expect(apply(e, enter(100))).toBe(e);
+  });
+
+  it("an app-dice ROLL still works the same in a physical game state", () => {
+    const e = play(fresh(physical), enter(100));
+    expect(e.diceLeft).toBe(4);
+    expect(e.keptDice).toEqual([]);
+  });
+});

@@ -3,7 +3,7 @@ import { createPerson, hasTouch, type StarterMode, usePlayers, useSettings } fro
 import type { Person } from "../../../engine/types";
 import { STARTER_MODES, starterName } from "../../../hub/Settings";
 import { fmt, useT } from "../../../i18n";
-import type { AmbiciosoConfig, TargetMode } from "../rules/ambicioso";
+import type { AmbiciosoConfig, DiceMode, TargetMode } from "../rules/ambicioso";
 
 const TARGETS = [3000, 5000, 10000];
 
@@ -29,6 +29,7 @@ export function NewGame({ previous, ready, exit }: Props) {
   const [target, setTarget] = useState(previous?.config.target ?? 5000);
   const [customTarget, setCustomTarget] = useState(!TARGETS.includes(previous?.config.target ?? 5000));
   const [targetMode, setTargetMode] = useState<TargetMode>(previous?.config.targetMode ?? "reachOrPass");
+  const [dice, setDice] = useState<DiceMode>(previous?.config.dice ?? "app");
   const [starterMode, setStarterMode] = useState<StarterMode>(previous?.starterMode ?? settings.starterMode);
 
   const byId = new Map(roster.map((p) => [p.id, p]));
@@ -196,6 +197,19 @@ export function NewGame({ previous, ready, exit }: Props) {
         {targetMode === "exact" ? a.exactHint : a.reachHint} {a.roundEndsHint}
       </span>
 
+      <span className="lbl">{a.diceLabel}</span>
+      <div className="chips">
+        <button type="button" className={`chip ${dice === "app" ? "on" : ""}`} onClick={() => setDice("app")}>
+          📱 {a.appDice}
+        </button>
+        <button type="button" className={`chip ${dice === "physical" ? "on" : ""}`} onClick={() => setDice("physical")}>
+          🎲 {a.physicalDice}
+        </button>
+      </div>
+      <span className="dim" style={{ fontSize: 13 }}>
+        {dice === "physical" ? a.physicalDiceHint : a.appDiceHint}
+      </span>
+
       <span className="lbl">{a.whoStarts}</span>
       <div className="chips">
         {modes.map((m) => (
@@ -215,7 +229,7 @@ export function NewGame({ previous, ready, exit }: Props) {
         type="button"
         className="btn pri"
         disabled={!canStart}
-        onClick={() => ready({ people: selected, config: { target, targetMode }, starterMode })}
+        onClick={() => ready({ people: selected, config: { target, targetMode, dice }, starterMode })}
       >
         {a.start}
       </button>
